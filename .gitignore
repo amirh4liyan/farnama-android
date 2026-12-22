@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Android Studio and local build outputs
+/.idea/
+/app/debug/
+/app/release/
+
+# Local design references and source font collections
+/app/src/main/java/ir/ac/kut/farnama/*.png
+/app/src/main/java/ir/ac/kut/farnama/*.jpg
+/app/src/main/java/ir/ac/kut/farnama/fonts/
