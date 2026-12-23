@@ -95,7 +95,7 @@ import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
 import ir.ac.kut.farnama.ui.theme.FarnamaTheme
 import kotlinx.coroutines.launch
 
-private enum class HomeAction(val label: String, val icon: Int) {
+internal enum class HomeAction(val label: String, val icon: Int) {
     CodeGuide("راهنمای کدها", R.drawable.ic_code_guide),
     Upcoming("رویدادهای پیش رو", R.drawable.ic_calendar),
     Tasks("کارهای من", R.drawable.ic_tasks),
@@ -112,7 +112,7 @@ private val homeSections = listOf(
     listOf(HomeAction.Elections, HomeAction.Groups)
 )
 
-private enum class Page(val code: String, val label: String, val action: HomeAction? = null) {
+internal enum class Page(val code: String, val label: String, val action: HomeAction? = null) {
     Home("100", "خانه"),
     Upcoming("101", HomeAction.Upcoming.label, HomeAction.Upcoming),
     Announcements("102", HomeAction.Announcements.label, HomeAction.Announcements),
@@ -125,14 +125,16 @@ private enum class Page(val code: String, val label: String, val action: HomeAct
     Inbox("300", "پیام‌های دریافتی", HomeAction.Messages),
     Outbox("301", "صندوق خروجی"),
     Compose("302", "پیام جدید"),
-    Groups("400", HomeAction.Groups.label, HomeAction.Groups)
+    Groups("400", HomeAction.Groups.label, HomeAction.Groups),
+    Elections("500", HomeAction.Elections.label, HomeAction.Elections)
 }
 
 private val guideSections = listOf(
     "عمومی" to Page.entries.filter { it.code.startsWith("1") }.associate { it.code to it.label },
     "درخواست‌ها" to Page.entries.filter { it.code.startsWith("2") }.associate { it.code to it.label },
     "پیام‌ها" to Page.entries.filter { it.code.startsWith("3") }.associate { it.code to it.label },
-    "تشکل‌ها" to (mapOf(Page.Groups.code to Page.Groups.label) + associationCodes)
+    "تشکل‌ها" to (mapOf(Page.Groups.code to Page.Groups.label) + associationCodes),
+    "انتخابات" to mapOf(Page.Elections.code to Page.Elections.label)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -178,6 +180,7 @@ fun HomeScreen(
         Page.Settings -> return SettingsPage(exit, onAccentChange, onTextChange)
         Page.Upcoming -> return UpcomingEventsPage(onExit = exit)
         Page.Announcements -> return AnnouncementsPage(onExit = exit)
+        Page.Elections -> return ElectionsPage(onExit = exit)
         Page.Groups, null -> return UniversityGroupsPage(exit, associationCodes[destination])
         Page.Inbox, Page.Outbox, Page.Compose -> return MessagesPage(
             onExit = exit, initialOutgoing = page == Page.Outbox, startComposing = page == Page.Compose
@@ -271,11 +274,9 @@ fun HomeScreen(
                             HomeAction.Messages -> unreadCount
                             else -> 0
                         }
+                        val target = Page.entries.single { it.action == action }
                         HomeSectionButton(action, count) {
-                            when (action) {
-                                HomeAction.Elections -> showMessage("${action.label} هنوز در دسترس نیست")
-                                else -> destination = Page.entries.single { it.action == action }.code
-                            }
+                            destination = target.code
                         }
                     }
                 }
@@ -471,7 +472,7 @@ private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     Text("کد سه‌رقمی را در صفحهٔ خانه وارد کنید و تیک را بزنید یا همین‌جا روی نام صفحه بزنید.",
                         style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        guideSections.chunked(guideSections.size / columns).forEach { sections ->
+                        guideSections.chunked((guideSections.size + columns - 1) / columns).forEach { sections ->
                             Column(Modifier.weight(1f)) {
                                 sections.forEach { (title, items) ->
                                     HorizontalDivider()
