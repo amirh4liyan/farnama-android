@@ -102,7 +102,7 @@ internal fun AnnouncementsPage(onExit: () -> Unit) {
 private fun BulletinPage(title: String, onExit: () -> Unit, content: LazyListScope.() -> Unit) {
     BackHandler(onBack = onExit)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(topBar = {
+        PageScaffold(topBar = {
             PageToolbar(title, onExit, "خانه")
         }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {

@@ -37,11 +37,18 @@ internal fun PageToolbar(
     title: String,
     onBack: () -> Unit,
     backLabel: String = "بازگشت",
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    backPage: Page? = Page.Home
 ) {
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        actions = { TextButton(onClick = onBack, enabled = enabled) { Text(backLabel) } },
+        actions = {
+            TextButton(
+                onClick = onBack,
+                enabled = enabled,
+                modifier = if (enabled && backPage != null) Modifier.showPageCodeOnLongPress(backPage.code) else Modifier
+            ) { Text(backLabel) }
+        },
         colors = toolbarColors()
     )
 }

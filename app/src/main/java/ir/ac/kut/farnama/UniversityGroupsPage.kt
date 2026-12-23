@@ -96,9 +96,10 @@ internal fun UniversityGroupsPage(onExit: () -> Unit, initialName: String? = nul
     }
     BackHandler(onBack = ::back)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(topBar = {
+        PageScaffold(topBar = {
             PageToolbar(selected?.name ?: "تشکل‌های دانشگاه", ::back,
-                if (selected == null) "خانه" else "بازگشت")
+                if (selected == null) "خانه" else "بازگشت",
+                backPage = if (selected == null) Page.Home else Page.Groups)
         }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 600.dp).fillMaxSize()
@@ -143,15 +144,17 @@ private fun GroupDirectory(onOpen: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 groups.forEachIndexed { itemIndex, name ->
+                    val association = associations.first { it.name == name }
                     if (itemIndex > 0) HorizontalDivider()
                     Row(Modifier.fillMaxWidth()
+                        .showPageCodeOnLongPress(association.code)
                         .clickable(role = Role.Button) { onOpen(name) }
                         .heightIn(min = 56.dp).padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(Modifier.size(44.dp), shape = CircleShape,
                             color = FarnamaAccent, contentColor = OnFarnamaAccent) {
-                            AssociationLogo(associations.first { it.name == name })
+                            AssociationLogo(association)
                         }
                         Text(name, Modifier.weight(1f))
                         Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null,

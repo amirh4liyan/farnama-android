@@ -67,8 +67,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -192,14 +190,15 @@ fun HomeScreen(
         Page.Home -> Unit
     }
 
-    Scaffold(
+    PageScaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             CenterAlignedTopAppBar(
                 colors = toolbarColors(),
                 title = { Text("فرنما") },
                 navigationIcon = {
-                    IconButton(onClick = { destination = Page.Guide.code }) {
+                    IconButton(onClick = { destination = Page.Guide.code },
+                        modifier = Modifier.showPageCodeOnLongPress(Page.Guide.code)) {
                         Icon(painterResource(HomeAction.CodeGuide.icon), HomeAction.CodeGuide.label)
                     }
                 },
@@ -250,7 +249,7 @@ fun HomeScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHostState = snackbarHostState
     ) { innerPadding ->
         BoxWithConstraints(
             contentAlignment = BiasAlignment(0f, -0.1f),
@@ -275,7 +274,7 @@ fun HomeScreen(
                             else -> 0
                         }
                         val target = Page.entries.single { it.action == action }
-                        HomeSectionButton(action, count) {
+                        HomeSectionButton(action, count, target.code) {
                             destination = target.code
                         }
                     }
@@ -306,6 +305,7 @@ private fun HomeMenu(onThemeChange: (Boolean) -> Unit, navigate: (Page) -> Unit)
                 )
                 DropdownMenuItem(
                     text = { Text(Page.Settings.label) },
+                    modifier = Modifier.showPageCodeOnLongPress(Page.Settings.code),
                     onClick = {
                         expanded = false
                         navigate(Page.Settings)
@@ -313,6 +313,7 @@ private fun HomeMenu(onThemeChange: (Boolean) -> Unit, navigate: (Page) -> Unit)
                 )
                 DropdownMenuItem(
                     text = { Text(Page.About.label) },
+                    modifier = Modifier.showPageCodeOnLongPress(Page.About.code),
                     onClick = {
                         expanded = false
                         navigate(Page.About)
@@ -327,7 +328,7 @@ private fun HomeMenu(onThemeChange: (Boolean) -> Unit, navigate: (Page) -> Unit)
 private fun AboutPage(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(topBar = { PageToolbar(Page.About.label, onBack) }) { padding ->
+        PageScaffold(topBar = { PageToolbar(Page.About.label, onBack) }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(),
                 contentAlignment = Alignment.TopCenter) {
                 Column(
@@ -355,7 +356,7 @@ private fun SettingsPage(
     BackHandler(onBack = onBack)
     val accent = LocalAccent.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(
+        PageScaffold(
             topBar = { PageToolbar(Page.Settings.label, onBack) }
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
@@ -459,7 +460,7 @@ private fun AccentSwatch(option: Accent, selected: Boolean, onClick: () -> Unit)
 private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
     BackHandler(onBack = onBack)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(
+        PageScaffold(
             topBar = { PageToolbar(HomeAction.CodeGuide.label, onBack) }
         ) { padding ->
             BoxWithConstraints(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
@@ -471,6 +472,8 @@ private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 ) {
                     Text("کد سه‌رقمی را در صفحهٔ خانه وارد کنید و تیک را بزنید یا همین‌جا روی نام صفحه بزنید.",
                         style = MaterialTheme.typography.bodyMedium)
+                    Text("برای دیدن کد مستقیم هر صفحه، دکمهٔ آن را چند لحظه نگه دارید.",
+                        style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         guideSections.chunked((guideSections.size + columns - 1) / columns).forEach { sections ->
                             Column(Modifier.weight(1f)) {
@@ -481,7 +484,7 @@ private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
                                         color = MaterialTheme.colorScheme.primary)
                                     items.forEach { (number, label) ->
                                         Row(
-                                            Modifier.fillMaxWidth().clickable { onOpen(number) }
+                                            Modifier.fillMaxWidth().showPageCodeOnLongPress(number).clickable { onOpen(number) }
                                                 .heightIn(min = 48.dp).padding(horizontal = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -515,7 +518,7 @@ private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
 }
 
 @Composable
-private fun HomeSectionButton(action: HomeAction, count: Int, onClick: () -> Unit) {
+private fun HomeSectionButton(action: HomeAction, count: Int, code: String, onClick: () -> Unit) {
     val highlighted = count > 0
     Button(
         onClick = onClick,
@@ -525,7 +528,7 @@ private fun HomeSectionButton(action: HomeAction, count: Int, onClick: () -> Uni
             contentColor = if (highlighted) OnFarnamaYellow else OnFarnamaAccent
         ),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).showPageCodeOnLongPress(code)
     ) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Icon(painterResource(action.icon), null, Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).size(24.dp))

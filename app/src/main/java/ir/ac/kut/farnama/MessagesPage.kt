@@ -79,7 +79,7 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
     }
     BackHandler { back() }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Scaffold(
+        PageScaffold(
             modifier = Modifier.imePadding(),
             topBar = {
                 val title = when {
@@ -88,12 +88,19 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
                     else -> "پیام‌ها"
                 }
                 PageToolbar(title, ::back, if (composing || selected != null) "بازگشت" else "خانه",
-                    enabled = !busy)
+                    enabled = !busy,
+                    backPage = when {
+                        composing && selectedId != null -> null
+                        !composing && selectedId == null -> Page.Home
+                        outgoing -> Page.Outbox
+                        else -> Page.Inbox
+                    })
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            snackbarHostState = snackbar,
             floatingActionButton = {
                 if (!composing && selectedId == null) {
                     ExtendedFloatingActionButton(
+                        modifier = Modifier.showPageCodeOnLongPress(Page.Compose.code),
                         onClick = { composing = true },
                         containerColor = FarnamaAccent, contentColor = OnFarnamaAccent,
                         icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
@@ -125,8 +132,10 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
                         else -> {
                             PrimaryTabRow(selectedTabIndex = if (outgoing) 1 else 0) {
                                 Tab(selected = !outgoing, onClick = { outgoing = false },
+                                    modifier = Modifier.showPageCodeOnLongPress(Page.Inbox.code),
                                     text = { Text("دریافتی") })
                                 Tab(selected = outgoing, onClick = { outgoing = true },
+                                    modifier = Modifier.showPageCodeOnLongPress(Page.Outbox.code),
                                     text = { Text("خروجی") })
                             }
                             val messages = mailbox.items.filter { (it.state != MessageState.INBOX) == outgoing }

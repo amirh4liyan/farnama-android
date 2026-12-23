@@ -98,10 +98,34 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
             RequestWizard(initial = selected, onExit = { formOpen = false }, onSave = { persist(it) })
             return@CompositionLocalProvider
         }
-        Scaffold(topBar = {
-            PageToolbar(if (selected == null) listTitle else "جزئیات درخواست", ::back,
-                if (selected == null) "خانه" else listTitle)
-        }) { padding ->
+        PageScaffold(
+            floatingActionButtonPosition = FabPosition.Center,
+            floatingActionButton = {
+                if (!tasksOnly && !loading && selected == null) {
+                    Box(Modifier.widthIn(max = 600.dp)
+                        .fillMaxWidth().padding(horizontal = 20.dp),
+                        contentAlignment = Alignment.BottomStart) {
+                        ExtendedFloatingActionButton(
+                            modifier = Modifier.showPageCodeOnLongPress(Page.NewRequest.code),
+                            onClick = { formOpen = true },
+                            containerColor = FarnamaAccent,
+                            contentColor = OnFarnamaAccent,
+                            icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
+                            text = { Text("درخواست جدید") }
+                        )
+                    }
+                }
+            },
+            topBar = {
+                PageToolbar(if (selected == null) listTitle else "جزئیات درخواست", ::back,
+                    if (selected == null) "خانه" else listTitle,
+                    backPage = when {
+                        selected == null -> Page.Home
+                        tasksOnly -> Page.Tasks
+                        else -> Page.Requests
+                    })
+            }
+        ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 600.dp).fillMaxSize()
                     .padding(horizontal = 20.dp).padding(top = 12.dp)) {
@@ -149,19 +173,6 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                                 }
                             }
                         }
-                    }
-                }
-                if (!tasksOnly && !loading && selected == null) {
-                    Box(Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp)
-                        .fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-                        contentAlignment = Alignment.BottomStart) {
-                        ExtendedFloatingActionButton(
-                            onClick = { formOpen = true },
-                            containerColor = FarnamaAccent,
-                            contentColor = OnFarnamaAccent,
-                            icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
-                            text = { Text("درخواست جدید") }
-                        )
                     }
                 }
             }
