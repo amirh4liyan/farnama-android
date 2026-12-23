@@ -1,7 +1,5 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.ui.events
 
-import android.icu.text.SimpleDateFormat
-import android.icu.util.ULocale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,10 +15,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.ac.kut.farnama.*
+import ir.ac.kut.farnama.domain.*
 import ir.ac.kut.farnama.ui.theme.*
-import kotlinx.coroutines.delay
-import java.util.Date
 
 private data class Notice(val title: String, val body: String, val source: String)
 
@@ -32,38 +29,20 @@ private val notices = listOf(
     )
 )
 
-// Dates and times are zero-padded. Normalize both Persian and Latin digits before comparing.
-private fun String.digitsKey() = mapNotNull { it.digitToIntOrNull() }.joinToString("")
-
-internal fun upcomingEvents(requests: List<EventRequest>, now: String): List<EventRequest> {
-    val current = now.digitsKey()
-    return requests.mapNotNull { request ->
-        if (RequestWorkflow(request.confirmation != null, request.reviews).current != null) return@mapNotNull null
-        val date = request.startDate.digitsKey()
-        val time = request.startTime.digitsKey()
-        if (date.length != 8 || (time.isNotEmpty() && time.length != 4)) return@mapNotNull null
-        // Keep events without a published time visible throughout their start day.
-        val start = date + time.ifEmpty { "2359" }
-        if (start >= current) start to request else null
-    }.sortedBy { it.first }.map { it.second }
+@Composable
+internal fun UpcomingEventsPage(onExit: () -> Unit, model: UpcomingEventsViewModel) {
+    val state by model.state.collectAsStateWithLifecycle()
+    UpcomingEventsScreen(state, onExit, model::retry)
 }
 
 @Composable
-internal fun UpcomingEventsPage(onExit: () -> Unit, model: RequestsViewModel = viewModel()) {
-    val state by model.state.collectAsStateWithLifecycle()
-    val clock = remember { SimpleDateFormat("yyyyMMddHHmm", ULocale("fa_IR@calendar=persian")) }
-    val now by produceState(clock.format(Date())) {
-        while (true) {
-            delay(60_000L - System.currentTimeMillis() % 60_000L)
-            value = clock.format(Date())
-        }
-    }
-    val events = remember(state.requests, now) { upcomingEvents(state.requests, now) }
+internal fun UpcomingEventsScreen(state: UpcomingEventsUiState, onExit: () -> Unit, retry: () -> Unit) {
+    val events = state.events
     BulletinPage("رویدادهای پیش رو", onExit) {
         if (state.loading || state.failed || events.isEmpty()) item {
             when {
                 state.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                state.failed -> OutlinedButton(onClick = model::retry) {
+                state.failed -> OutlinedButton(onClick = retry) {
                     Text("تلاش دوباره برای نمایش رویدادها")
                 }
                 events.isEmpty() -> OutlinedCard(Modifier.fillMaxWidth()) {

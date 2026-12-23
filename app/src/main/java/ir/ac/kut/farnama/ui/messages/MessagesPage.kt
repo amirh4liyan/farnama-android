@@ -1,4 +1,4 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.ui.messages
 
 import android.icu.text.SimpleDateFormat
 import android.icu.util.ULocale
@@ -23,59 +23,41 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.ac.kut.farnama.*
+import ir.ac.kut.farnama.R
+import ir.ac.kut.farnama.domain.*
 import ir.ac.kut.farnama.ui.theme.*
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.util.Date
-import java.util.UUID
 
 private val mailShape = RoundedCornerShape(16.dp)
 
 @Composable
-internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, startComposing: Boolean = false, model: MessagesViewModel = viewModel()) {
-    val mailbox by model.mailbox.collectAsStateWithLifecycle()
-    var outgoing by rememberSaveable { mutableStateOf(initialOutgoing) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var composing by rememberSaveable { mutableStateOf(startComposing) }
-    val selected = mailbox.items.find { it.id == selectedId }
-    val scope = rememberCoroutineScope()
+internal fun MessagesPage(onExit: () -> Unit, model: MessagesViewModel) {
+    val state by model.state.collectAsStateWithLifecycle()
+    MessagesScreen(state, onExit, model::onAction)
+}
+
+@Composable
+internal fun MessagesScreen(mailbox: MessagesUiState, onExit: () -> Unit, onAction: (MailAction) -> Unit) {
+    val (outgoing, selectedId, draft) = mailbox.session
+    val composing = draft != null
+    val selected = mailbox.selected
+    val busy = mailbox.busy
     val snackbar = remember { SnackbarHostState() }
-    var busy by remember { mutableStateOf(false) }
 
     fun back() {
         if (busy) return
-        when {
-            composing -> composing = false
-            selectedId != null -> selectedId = null
-            else -> onExit()
-        }
+        if (composing || selectedId != null) onAction(MailAction.Back) else onExit()
     }
 
-    fun perform(block: suspend () -> Unit) {
-        if (busy) return
-        busy = true
-        scope.launch {
-            try {
-                block()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                scope.launch { snackbar.showSnackbar("ذخیره تغییرات انجام نشد. دوباره تلاش کنید.") }
-            } finally {
-                busy = false
-            }
+    LaunchedEffect(mailbox.error) {
+        val message = when (mailbox.error) {
+            MailError.READ -> "وضعیت خواندن پیام ثبت نشد."
+            MailError.WRITE -> "ذخیره تغییرات انجام نشد. دوباره تلاش کنید."
+            null -> return@LaunchedEffect
         }
-    }
-
-    LaunchedEffect(selected?.id) {
-        if (selected?.unread == true) {
-            try {
-                model.markRead(selected.id)
-            } catch (error: android.database.SQLException) {
-                snackbar.showSnackbar("وضعیت خواندن پیام ثبت نشد.")
-            }
-        }
+        snackbar.showSnackbar(message)
+        onAction(MailAction.ErrorShown)
     }
     BackHandler { back() }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -101,7 +83,7 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
                 if (!composing && selectedId == null) {
                     ExtendedFloatingActionButton(
                         modifier = Modifier.showPageCodeOnLongPress(Page.Compose.code),
-                        onClick = { composing = true },
+                        onClick = { onAction(MailAction.Compose) },
                         containerColor = FarnamaAccent, contentColor = OnFarnamaAccent,
                         icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
                         text = { Text("پیام جدید") }
@@ -112,39 +94,33 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
                 PageTransition(
-                    target = composing to selected,
+                    target = draft to selected,
                     modifier = Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp).padding(top = 12.dp),
-                    contentKey = { (writing, message) -> writing to message?.id }
+                    contentKey = { (writing, message) -> (writing != null) to (writing?.id ?: message?.id) }
                 ) { (writing, message) ->
                     Column(Modifier.fillMaxSize()) {
                         when {
                             mailbox.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
                             mailbox.failed -> Text("پیام‌ها خوانده نشدند. صفحه را دوباره باز کنید.")
-                            writing -> MessageEditor(message, busy) { id, contact, subject, body ->
-                                perform {
-                                    model.queue(id, contact, subject, body)
-                                    composing = false
-                                    selectedId = null
-                                    outgoing = true
-                                }
-                            }
-                            message != null -> MessageDetails(message, busy, reply = { composing = true }) {
-                                perform {
-                                    model.cancel(message.id)
-                                    selectedId = null
-                                }
-                            }
+                            writing != null -> MessageEditor(writing, busy,
+                                update = { onAction(MailAction.Edit(it)) },
+                                queue = { onAction(MailAction.Queue) })
+                            message != null -> MessageDetails(message, busy,
+                                reply = { onAction(MailAction.Compose) },
+                                cancel = { onAction(MailAction.Cancel) })
                             else -> {
                                 PrimaryTabRow(selectedTabIndex = if (outgoing) 1 else 0) {
-                                    Tab(selected = !outgoing, onClick = { outgoing = false },
+                                    Tab(selected = !outgoing, onClick = { onAction(MailAction.SwitchTab(false)) },
                                         modifier = Modifier.showPageCodeOnLongPress(Page.Inbox.code),
                                         text = { Text("دریافتی") })
-                                    Tab(selected = outgoing, onClick = { outgoing = true },
+                                    Tab(selected = outgoing, onClick = { onAction(MailAction.SwitchTab(true)) },
                                         modifier = Modifier.showPageCodeOnLongPress(Page.Outbox.code),
                                         text = { Text("خروجی") })
                                 }
                                 PageTransition(outgoing) { sent ->
-                                    MessageList(mailbox.items, sent) { selectedId = it }
+                                    MessageList(if (sent) mailbox.outbox else mailbox.inbox, sent) {
+                                        onAction(MailAction.Open(it))
+                                    }
                                 }
                             }
                         }
@@ -156,8 +132,7 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
 }
 
 @Composable
-private fun MessageList(items: List<Message>, outgoing: Boolean, open: (String) -> Unit) {
-    val messages = items.filter { (it.state != MessageState.INBOX) == outgoing }
+private fun MessageList(messages: List<Message>, outgoing: Boolean, open: (String) -> Unit) {
     if (messages.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(bottom = 84.dp),
             verticalArrangement = Arrangement.Center,
@@ -216,28 +191,24 @@ private fun MessageHeader(message: Message) {
 
 @Composable
 private fun MessageEditor(
-    reply: Message?, busy: Boolean, queue: (String, String, String, String) -> Unit
+    draft: MessageDraft, busy: Boolean, update: (MessageDraft) -> Unit, queue: () -> Unit
 ) {
-    val id = rememberSaveable { UUID.randomUUID().toString() }
-    var contact by rememberSaveable { mutableStateOf(reply?.contact.orEmpty()) }
-    var subject by rememberSaveable { mutableStateOf(reply?.let { "پاسخ: ${it.subject}" }.orEmpty()) }
-    var body by rememberSaveable { mutableStateOf("") }
     val recipientFocus = remember { FocusRequester() }
     val subjectFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Entry("گیرنده", "نام کاربری یا شماره دانشجویی", contact, { contact = it },
+        Entry("گیرنده", "نام کاربری یا شماره دانشجویی", draft.contact, { update(draft.copy(contact = it)) },
             requester = recipientFocus, advance = { subjectFocus.requestFocus() })
-        Entry("موضوع", "موضوع پیام", subject, { subject = it },
+        Entry("موضوع", "موضوع پیام", draft.subject, { update(draft.copy(subject = it)) },
             requester = subjectFocus, previous = { recipientFocus.requestFocus() },
             advance = { bodyFocus.requestFocus() })
-        Entry("متن پیام", "پیام خود را بنویسید", body, { body = it },
+        Entry("متن پیام", "پیام خود را بنویسید", draft.body, { update(draft.copy(body = it)) },
             multiline = true, requester = bodyFocus, previous = { subjectFocus.requestFocus() })
         Text("پیام در صندوق خروجی این دستگاه ذخیره می‌شود. ارسال به گیرنده هنوز فعال نیست.",
             style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = { queue(id, contact, subject, body) },
-            enabled = !busy && contact.isNotBlank() && subject.isNotBlank() && body.isNotBlank(),
+        Button(onClick = queue,
+            enabled = !busy && draft.complete,
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = mailShape,
             colors = ButtonDefaults.buttonColors(FarnamaAccent, OnFarnamaAccent)) {
             Text("افزودن به صف ارسال")

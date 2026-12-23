@@ -1,4 +1,4 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.domain
 
 internal enum class RequestStage(val number: Int, val title: String) {
     APPLICANT(1, "مرحله ۱ - تکمیل درخواست توسط متقاضی"),

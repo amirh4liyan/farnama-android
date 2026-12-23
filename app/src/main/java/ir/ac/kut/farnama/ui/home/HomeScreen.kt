@@ -1,58 +1,35 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import ir.ac.kut.farnama.ui.theme.AppFont
-import ir.ac.kut.farnama.ui.theme.LocalTextPreferences
-import ir.ac.kut.farnama.ui.theme.TextPreferences
-import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.semantics.contentDescription
-import ir.ac.kut.farnama.ui.theme.Accent
-import ir.ac.kut.farnama.ui.theme.LocalAccent
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Surface
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import ir.ac.kut.farnama.ui.theme.LocalDarkTheme
-import androidx.compose.material3.Badge
-import androidx.compose.ui.text.style.TextAlign
-import ir.ac.kut.farnama.ui.theme.FarnamaYellow
-import ir.ac.kut.farnama.ui.theme.OnFarnamaYellow
-import java.util.Locale
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
@@ -67,11 +44,16 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,48 +65,41 @@ import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ir.ac.kut.farnama.*
+import ir.ac.kut.farnama.R
+import ir.ac.kut.farnama.ui.theme.Accent
+import ir.ac.kut.farnama.ui.theme.AppFont
 import ir.ac.kut.farnama.ui.theme.FarnamaAccent
-import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
 import ir.ac.kut.farnama.ui.theme.FarnamaTheme
+import ir.ac.kut.farnama.ui.theme.FarnamaYellow
+import ir.ac.kut.farnama.ui.theme.LocalAccent
+import ir.ac.kut.farnama.ui.theme.LocalDarkTheme
+import ir.ac.kut.farnama.ui.theme.LocalTextPreferences
+import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
+import ir.ac.kut.farnama.ui.theme.OnFarnamaYellow
+import ir.ac.kut.farnama.ui.theme.TextPreferences
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-
-internal enum class HomeAction(val label: String, val icon: Int) {
-    CodeGuide("راهنمای کدها", R.drawable.ic_code_guide),
-    Upcoming("رویدادهای پیش رو", R.drawable.ic_calendar),
-    Tasks("کارهای من", R.drawable.ic_tasks),
-    Requests("درخواست برگزاری رویداد", R.drawable.ic_event),
-    Messages("پیام‌ها", R.drawable.ic_messages),
-    Announcements("اطلاعیه‌ها", R.drawable.ic_announcements),
-    Elections("انتخابات", R.drawable.ic_vote),
-    Groups("تشکل‌های دانشگاه", R.drawable.ic_groups)
-}
 
 private val homeSections = listOf(
     listOf(HomeAction.Upcoming, HomeAction.Announcements),
     listOf(HomeAction.Tasks, HomeAction.Requests, HomeAction.Messages),
     listOf(HomeAction.Elections, HomeAction.Groups)
 )
-
-internal enum class Page(val code: String, val label: String, val action: HomeAction? = null) {
-    Guide("100", HomeAction.CodeGuide.label, HomeAction.CodeGuide),
-    Upcoming("101", HomeAction.Upcoming.label, HomeAction.Upcoming),
-    Announcements("102", HomeAction.Announcements.label, HomeAction.Announcements),
-    About("104", "درباره ما"),
-    Settings("105", "تنظیمات"),
-    Tasks("200", HomeAction.Tasks.label, HomeAction.Tasks),
-    Requests("201", HomeAction.Requests.label, HomeAction.Requests),
-    NewRequest("202", "درخواست جدید"),
-    Inbox("300", "پیام‌های دریافتی", HomeAction.Messages),
-    Outbox("301", "صندوق خروجی"),
-    Compose("302", "پیام جدید"),
-    Groups("400", HomeAction.Groups.label, HomeAction.Groups),
-    Elections("500", HomeAction.Elections.label, HomeAction.Elections)
-}
 
 private val guideSections = listOf(
     "عمومی" to Page.entries.filter { it.code.startsWith("1") }.associate { it.code to it.label },
@@ -134,47 +109,9 @@ private val guideSections = listOf(
     "انتخابات" to mapOf(Page.Elections.code to Page.Elections.label)
 )
 
-@Composable
-fun HomeScreen(
-    modifier: Modifier = Modifier,
-    pendingCount: Int = 0,
-    unreadCount: Int = 0,
-    onTextChange: (TextPreferences) -> Unit,
-    onAccentChange: (Accent) -> Unit,
-    onThemeChange: (Boolean) -> Unit
-) {
-    var code by rememberSaveable { mutableStateOf("") }
-    var destination by rememberSaveable { mutableStateOf<String?>(null) }
-    val exit = { destination = null }
-
-    PageTransition(destination, modifier) { route ->
-        val association = associationCodes[route]
-        val page = if (association != null) Page.Groups else Page.entries.find { it.code == route }
-        when (page) {
-            Page.Guide -> CodeGuidePage(exit) { destination = it }
-            Page.Settings -> SettingsPage(exit, onAccentChange, onTextChange)
-            Page.Upcoming -> UpcomingEventsPage(onExit = exit)
-            Page.Announcements -> AnnouncementsPage(onExit = exit)
-            Page.Elections -> ElectionsPage(onExit = exit)
-            Page.Groups -> UniversityGroupsPage(exit, association)
-            Page.Inbox, Page.Outbox, Page.Compose -> MessagesPage(
-                onExit = exit, initialOutgoing = page == Page.Outbox, startComposing = page == Page.Compose
-            )
-            Page.Tasks, Page.Requests, Page.NewRequest -> RequestsPage(
-                onExit = exit, tasksOnly = page == Page.Tasks, startNew = page == Page.NewRequest
-            )
-            Page.About -> AboutPage(exit)
-            null -> HomeDashboard(
-                pendingCount, unreadCount, onThemeChange,
-                code = code, onCodeChange = { code = it }, navigate = { destination = it }
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeDashboard(
+internal fun HomeDashboard(
     pendingCount: Int,
     unreadCount: Int,
     onThemeChange: (Boolean) -> Unit,
@@ -338,7 +275,7 @@ private fun HomeMenu(onThemeChange: (Boolean) -> Unit, navigate: (Page) -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsPage(
+internal fun SettingsPage(
     onBack: () -> Unit,
     onAccentChange: (Accent) -> Unit,
     onTextChange: (TextPreferences) -> Unit
@@ -447,7 +384,7 @@ private fun AccentSwatch(option: Accent, selected: Boolean, onClick: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
+internal fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
     BackHandler(onBack = onBack)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         PageScaffold(
@@ -539,6 +476,6 @@ private fun HomeSectionButton(action: HomeAction, count: Int, code: String, onCl
 @Composable
 fun HomeScreenPreview() {
     FarnamaTheme {
-        HomeScreen(onTextChange = {}, onThemeChange = {}, onAccentChange = {})
+        HomeDashboard(0, 0, onThemeChange = {}, code = "", onCodeChange = {}, navigate = {})
     }
 }

@@ -1,4 +1,4 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.domain
 
 internal data class RequestConfirmation(val note: String, val confirmedAt: Long)
 

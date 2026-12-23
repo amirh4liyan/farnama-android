@@ -1,5 +1,8 @@
 package ir.ac.kut.farnama
 
+import ir.ac.kut.farnama.domain.*
+import ir.ac.kut.farnama.data.*
+
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
@@ -9,9 +12,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MessageDatabaseTest {
-    private val db = Room.inMemoryDatabaseBuilder(
-        InstrumentationRegistry.getInstrumentation().targetContext, RequestDatabase::class.java
-    ).build()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val db = Room.inMemoryDatabaseBuilder(context, RequestDatabase::class.java).build()
     private val dao = db.messages()
     private val repository = MessageRepository(dao)
 

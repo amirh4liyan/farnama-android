@@ -1,9 +1,10 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.data
 
 import android.content.Context
 import androidx.room.*
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import ir.ac.kut.farnama.domain.*
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "requests")
@@ -111,7 +112,7 @@ internal interface RequestDao {
 }
 
 @Database(
-    entities = [RequestRow::class, PersonRow::class, FacilityRow::class, ConfirmationRow::class, ReviewRow::class, Message::class],
+    entities = [RequestRow::class, PersonRow::class, FacilityRow::class, ConfirmationRow::class, ReviewRow::class, MessageRow::class],
     version = 4,
     exportSchema = false
 )

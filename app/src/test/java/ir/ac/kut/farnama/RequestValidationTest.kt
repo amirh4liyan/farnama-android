@@ -1,5 +1,7 @@
 package ir.ac.kut.farnama
 
+import ir.ac.kut.farnama.domain.*
+
 import org.junit.Assert.*
 import org.junit.Test
 

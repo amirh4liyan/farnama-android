@@ -1,17 +1,13 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.ui.requests
 
-import android.widget.TimePicker as AndroidTimePicker
 import android.content.res.Configuration
 import android.view.ContextThemeWrapper
+import android.widget.TimePicker as AndroidTimePicker
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.BorderStroke
-import ir.ac.kut.farnama.ui.theme.LocalDarkTheme
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,43 +15,40 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import ir.ac.kut.farnama.*
+import ir.ac.kut.farnama.R
+import ir.ac.kut.farnama.domain.*
 import ir.ac.kut.farnama.ui.theme.FarnamaAccent
+import ir.ac.kut.farnama.ui.theme.LocalDarkTheme
 import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private const val costLabel = "تخمین هزینه‌ها (هزار تومان)"
 
@@ -82,13 +75,6 @@ private val costTransformation = VisualTransformation { input ->
     TransformedText(AnnotatedString(formatted), offsets)
 }
 
-internal fun groupedPhone(digits: String) = buildString {
-    digits.forEachIndexed { index, digit ->
-        if (index == 4 || index == 7) append(' ')
-        append(digit)
-    }
-}
-
 private val phoneTransformation = VisualTransformation { input ->
     val offsets = object : OffsetMapping {
         override fun originalToTransformed(offset: Int) = when {
@@ -111,57 +97,24 @@ private val formShape = RoundedCornerShape(12.dp)
 private val stepNames = listOf("اطلاعات برنامه", "افراد برنامه", "امکانات", "خلاصه")
 
 @Composable
-internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (EventRequest) -> Unit) {
-    val requestId = rememberSaveable { initial?.id ?: java.util.UUID.randomUUID().toString() }
-
+internal fun RequestWizard(
+    draft: RequestDraft,
+    editing: Boolean,
+    importing: Boolean,
+    importFailed: Boolean,
+    onAction: (RequestAction) -> Unit
+) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val posters = remember(context) { PosterFiles(context) }
-    var poster by rememberSaveable { mutableStateOf(initial?.poster) }
-    var importing by remember { mutableStateOf(false) }
-    var importFailed by remember { mutableStateOf(false) }
-    fun updatePoster(next: String?) {
-        val previous = poster
-        poster = next
-        importFailed = false
-        if (previous != null && previous != initial?.poster) scope.launch { posters.discard(previous) }
-    }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        if (uri != null) {
-            importing = true
-            scope.launch {
-                try {
-                    updatePoster(posters.stage(uri))
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    importFailed = true
-                } finally {
-                    importing = false
-                }
-            }
-        }
+        if (uri != null) onAction(RequestAction.ImportPoster(uri.toString()))
     }
-    var title by rememberSaveable { mutableStateOf(initial?.title.orEmpty()) }
-    var organizer by rememberSaveable { mutableStateOf(initial?.organizer.orEmpty()) }
-    var description by rememberSaveable { mutableStateOf(initial?.description.orEmpty()) }
-    var startDate by rememberSaveable { mutableStateOf(initial?.startDate.orEmpty()) }
-    val startDay = remember(startDate) { jalaliWeekday(startDate) }
-    var startTime by rememberSaveable { mutableStateOf(initial?.startTime.orEmpty()) }
-    var selectedEndDate by rememberSaveable {
-        mutableStateOf(initial?.endDate?.takeUnless { it.isBlank() || it == initial.startDate })
-    }
-    val endDate = selectedEndDate ?: startDate
-    var endTime by rememberSaveable { mutableStateOf(initial?.endTime.orEmpty()) }
-    var venue by rememberSaveable { mutableStateOf(initial?.venue.orEmpty()) }
-    var cost by rememberSaveable { mutableStateOf(initial?.cost.orEmpty()) }
-    var needs by rememberSaveable { mutableStateOf(initial?.needs ?: EventNeeds()) }
-    val people = rememberSaveable(saver = listSaver(
-        save = { it.toList() },
-        restore = { it.toMutableStateList() }
-    )) { initial?.people?.toMutableStateList() ?: mutableStateListOf(EventPerson()) }
-    val schedule = EventSchedule(startDate, startTime, endDate, endTime)
-    val incomplete = firstIncompleteStep(schedule, organizer, title, people, needs)
+    fun update(change: RequestDraft.() -> RequestDraft) = onAction(RequestAction.Update(change))
+    val title = draft.title
+    val organizer = draft.organizer
+    val people = draft.people
+    val schedule = draft.schedule
+    val startDay = remember(draft.startDate) { jalaliWeekday(draft.startDate) }
+    val incomplete = draft.incompleteStep
     val lastAvailable = incomplete ?: stepNames.lastIndex
     val pager = rememberPagerState { lastAvailable + 1 }
     val step = pager.currentPage
@@ -174,20 +127,10 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
         if (pager.isScrollInProgress) focus.clearFocus()
     }
 
-    fun snapshot() = EventRequest(
-        requestId, title.trim(), organizer, description.trim(), startDate, startTime, endDate,
-        endTime, venue.trim(), cost, people.filterNot { it.isBlank() }, needs.selectedOnly(), poster = poster
-    )
-
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
-    fun hasInput() = listOf(
-        title, organizer, description, startDate, startTime, endDate, endTime, venue, cost
-    ).any { it.isNotBlank() } || poster != null || people.any { !it.isBlank() } ||
-        needs.selected.isNotEmpty() || needs.details.values.any { it.isNotBlank() }
-
     fun requestExit() {
-        if (hasInput()) confirmDiscard = true else onExit()
+        if (draft.hasInput()) confirmDiscard = true else onAction(RequestAction.Back)
     }
 
     fun navigate(target: Int) {
@@ -199,7 +142,7 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
         } else if (target in stepNames.indices) {
             scope.launch { pager.animateScrollToPage(target) }
         } else if (target == stepNames.size) {
-            onSave(snapshot())
+            onAction(RequestAction.Save)
         }
     }
 
@@ -208,11 +151,11 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
         if (confirmDiscard) {
             AlertDialog(
                 onDismissRequest = { confirmDiscard = false },
-                title = { Text(if (initial == null) "از ثبت درخواست منصرف می‌شوید؟" else "از ویرایش درخواست خارج می‌شوید؟") },
+                title = { Text(if (!editing) "از ثبت درخواست منصرف می‌شوید؟" else "از ویرایش درخواست خارج می‌شوید؟") },
                 text = { Text("اگر خارج شوید، تغییرات ذخیره‌نشده از دست می‌رود.") },
                 confirmButton = {
                     Button(
-                        onClick = onExit,
+                        onClick = { onAction(RequestAction.Back) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError
@@ -275,7 +218,12 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
                     verticalAlignment = Alignment.Top
                 ) { page ->
                     if (page == 1) {
-                        PeoplePage(people, if (showErrors && page == incomplete) attempt else 0)
+                        PeoplePage(
+                            people, if (showErrors && page == incomplete) attempt else 0,
+                            onAdd = { update { addPerson() } },
+                            onEdit = { update { editPerson(it) } },
+                            onRemove = { update { removePerson(it) } }
+                        )
                         return@HorizontalPager
                     }
                     val scroll = rememberScrollState()
@@ -309,10 +257,10 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
                                         dismiss = { pickerStep = null },
                                         confirm = { value ->
                                             when (field) {
-                                                SchedulePicker.StartDate -> startDate = value
-                                                SchedulePicker.StartTime -> startTime = value
-                                                SchedulePicker.EndDate -> selectedEndDate = value
-                                                SchedulePicker.EndTime -> endTime = value
+                                                SchedulePicker.StartDate -> update { copy(startDate = value) }
+                                                SchedulePicker.StartTime -> update { copy(startTime = value) }
+                                                SchedulePicker.EndDate -> update { copy(selectedEndDate = value) }
+                                                SchedulePicker.EndTime -> update { copy(endTime = value) }
                                             }
                                             pickerStep = field.next(guided)
                                             if (guided && field == SchedulePicker.EndTime) {
@@ -324,48 +272,48 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
                                         }
                                     )
                                 }
-                                OrganizerField(organizer, showErrors) { organizer = it }
-                                Entry("عنوان برنامه", "عنوان برنامه را وارد کنید", title, { title = it },
+                                OrganizerField(organizer, showErrors) { update { copy(organizer = it) } }
+                                Entry("عنوان برنامه", "عنوان برنامه را وارد کنید", title, { update { copy(title = it) } },
                                     required = true, showErrors = showErrors,
                                     requester = titleFocus, advance = { descriptionFocus.requestFocus() })
                                 Entry("معرفی اجمالی برنامه", "توضیحات برنامه را بنویسید",
-                                    description, { description = it }, multiline = true,
+                                    draft.description, { update { copy(description = it) } }, multiline = true,
                                     previous = { titleFocus.requestFocus() },
                                     requester = descriptionFocus, allowLineBreaks = true)
                                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
                                 Column(Modifier.bringIntoViewRequester(scheduleTarget),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     ScheduleRow(SchedulePicker.StartDate, SchedulePicker.StartTime,
-                                        startDate, startTime, showErrors) { openPicker(it) }
+                                        schedule.startDate, schedule.startTime, showErrors) { openPicker(it) }
                                     ScheduleRow(SchedulePicker.EndDate, SchedulePicker.EndTime,
-                                        endDate, endTime, showErrors) { openPicker(it) }
+                                        schedule.endDate, schedule.endTime, showErrors) { openPicker(it) }
                                     StartDayCard(startDay)
                                 }
-                                Entry("مکان برگزاری برنامه", "مکان برگزاری", venue, { venue = it },
+                                Entry("مکان برگزاری برنامه", "مکان برگزاری", draft.venue, { update { copy(venue = it) } },
                                     previous = { descriptionFocus.requestFocus() },
                                     requester = venueFocus, advance = { costFocus.requestFocus() })
-                                Entry(costLabel, "هزار تومان", cost, { value ->
-                                    cost = value.filter { it.isDigit() }
+                                Entry(costLabel, "هزار تومان", draft.cost, { value ->
+                                    update { copy(cost = value.filter { it.isDigit() }) }
                                 }, keyboard = KeyboardType.Number, transformation = costTransformation,
                                     previous = { venueFocus.requestFocus() },
                                     requester = costFocus)
                                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                                PosterField(poster, importing, importFailed,
+                                PosterField(draft.poster, importing, importFailed,
                                     pick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
-                                    remove = { updatePoster(null) })
+                                    remove = { onAction(RequestAction.RemovePoster) })
                             }
                             2 -> EventNeedsForm(
-                                needs,
+                                draft.needs,
                                 validationAttempt = if (showErrors && page == incomplete) attempt else 0,
-                                onSelectionChange = { needs = needs.copy(selected = it) },
+                                onSelectionChange = { update { copy(needs = needs.copy(selected = it)) } },
                                 onDetailChange = { label, value ->
-                                    needs = needs.copy(details = needs.details + (label to value))
+                                    update { updateDetail(label, value) }
                                 }
                             )
                             3 -> {
                                 Text("پس از ذخیره، درخواست را از فهرست درخواست‌ها باز و تأیید کنید.",
                                     style = MaterialTheme.typography.bodyMedium)
-                                RequestSummary(snapshot())
+                                RequestSummary(draft.snapshot())
                             }
                         }
                     }
@@ -383,90 +331,12 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
                     ) {
                         Text(when {
                             step != stepNames.lastIndex -> "بعدی"
-                            initial != null -> "ذخیره تغییرات"
+                            editing -> "ذخیره تغییرات"
                             else -> "ذخیره درخواست"
                         })
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun Entry(
-    label: String,
-    hint: String,
-    value: String,
-    update: (String) -> Unit,
-    multiline: Boolean = false,
-    allowLineBreaks: Boolean = false,
-    keyboard: KeyboardType = KeyboardType.Text,
-    transformation: VisualTransformation = VisualTransformation.None,
-    requester: FocusRequester? = null,
-    previous: (() -> Unit)? = null,
-    advance: (() -> Unit)? = null,
-    enabled: Boolean = true,
-    required: Boolean = false,
-    showErrors: Boolean = false
-) {
-    val focus = LocalFocusManager.current
-    val handleAction = advance ?: { focus.clearFocus() }
-    var wasFocused by remember { mutableStateOf(false) }
-    val fieldStyle = if (keyboard == KeyboardType.Phone) {
-        LocalTextStyle.current.copy(
-            fontFamily = FontFamily.Monospace,
-            textDirection = TextDirection.Ltr
-        )
-    } else LocalTextStyle.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (required) "$label *" else label)
-        BackspaceNavigation(if (enabled && value.isEmpty()) previous else null) {
-            OutlinedTextField(
-                enabled = enabled,
-                isError = showErrors && required && value.isBlank(),
-                value = value,
-                onValueChange = update,
-                modifier = Modifier.fillMaxWidth()
-                    .then(if (requester == null) Modifier else Modifier.focusRequester(requester))
-                    .onFocusChanged { state ->
-                        if (wasFocused && !state.isFocused) {
-                            val trimmed = value.trim()
-                            if (trimmed != value) update(trimmed)
-                        }
-                        wasFocused = state.isFocused
-                    },
-                placeholder = {
-                    if (keyboard == KeyboardType.Phone) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Text(hint, Modifier.fillMaxWidth(), style = fieldStyle)
-                        }
-                    } else {
-                        Text(hint)
-                    }
-                },
-                textStyle = fieldStyle,
-                singleLine = !multiline,
-                minLines = if (multiline) 5 else 1,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = keyboard,
-                    imeAction = when {
-                        allowLineBreaks -> ImeAction.Default
-                        advance != null -> ImeAction.Next
-                        else -> ImeAction.Done
-                    }
-                ),
-                keyboardActions = KeyboardActions(
-                    onNext = { handleAction() },
-                    onDone = { handleAction() }
-                ),
-                visualTransformation = transformation,
-                shape = formShape,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                )
-            )
         }
     }
 }
@@ -679,7 +549,13 @@ private fun PickerField(
 }
 
 @Composable
-private fun PeoplePage(people: MutableList<EventPerson>, validationAttempt: Int) {
+private fun PeoplePage(
+    people: List<EventPerson>,
+    validationAttempt: Int,
+    onAdd: () -> Unit,
+    onEdit: (EventPerson) -> Unit,
+    onRemove: (String) -> Unit
+) {
     val state = rememberLazyListState()
     var collapsed by rememberSaveable { mutableStateOf(listOf<String>()) }
     LaunchedEffect(validationAttempt) {
@@ -728,19 +604,19 @@ private fun PeoplePage(people: MutableList<EventPerson>, validationAttempt: Int)
                         firstNames[next].requestFocus()
                     }
                 }),
-                update = { people[index] = it },
+                update = onEdit,
                 remove = {
                     focus.clearFocus()
                     collapsed = collapsed - person.id
-                    people.removeAt(index)
+                    onRemove(person.id)
                 })
         }
         item {
             Button(
                 onClick = {
                     focus.clearFocus()
-                    people.add(EventPerson())
-                    scope.launch { state.animateScrollToItem(people.size) }
+                    onAdd()
+                    scope.launch { state.animateScrollToItem(people.size + 1) }
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = formShape,

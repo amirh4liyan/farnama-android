@@ -1,9 +1,8 @@
-package ir.ac.kut.farnama
+package ir.ac.kut.farnama.ui.requests
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -17,70 +16,55 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.ac.kut.farnama.*
+import ir.ac.kut.farnama.R
+import ir.ac.kut.farnama.domain.*
 import ir.ac.kut.farnama.ui.theme.FarnamaAccent
-import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
 import ir.ac.kut.farnama.ui.theme.FarnamaYellow
+import ir.ac.kut.farnama.ui.theme.OnFarnamaAccent
 import ir.ac.kut.farnama.ui.theme.OnFarnamaYellow
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
-internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startNew: Boolean = false, model: RequestsViewModel = viewModel()) {
+internal fun RequestsPage(onExit: () -> Unit, model: RequestsViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
-    val requests = if (tasksOnly) state.requests.filter { it.confirmation == null } else state.requests
+    RequestsScreen(state, onExit, model::onAction)
+}
+
+@Composable
+internal fun RequestsScreen(state: RequestsUiState, onExit: () -> Unit, onAction: (RequestAction) -> Unit) {
+    val tasksOnly = state.tasksOnly
+    val requests = state.requests
     val listTitle = if (tasksOnly) "کارهای من" else "درخواست‌ها"
     val loading = state.loading
     val loadError = state.failed
-    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    var formOpen by rememberSaveable { mutableStateOf(startNew) }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
-    var saveError by remember { mutableStateOf(false) }
-    val selected = requests.find { it.id == selectedId }
-    LaunchedEffect(loading, selectedId, selected) {
-        if (!loading && selectedId != null) {
-            if (selected == null || selected.confirmation != null) formOpen = false
-            if (selected == null) selectedId = null
-        }
-    }
+    val draft = state.session.draft
+    val formOpen = draft != null
+    val saving = state.saving
+    val saveError = state.saveError
+    val selected = state.selected
+
     fun back() {
-        if (selectedId != null) selectedId = null else onExit()
-    }
-    fun persist(request: EventRequest, delete: Boolean = false) {
         if (saving) return
-        saving = true
-        scope.launch {
-            try {
-                if (delete) {
-                    model.delete(request.id)
-                    selectedId = null
-                } else {
-                    model.save(request, editing = selectedId != null)
-                }
-                if (formOpen) {
-                    listState.requestScrollToItem(0)
-                    formOpen = false
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                saveError = true
-            } finally {
-                saving = false
-            }
-        }
+        if (formOpen || state.session.selectedId != null) onAction(RequestAction.Back) else onExit()
+    }
+
+    var wasSavingForm by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(formOpen, saving) {
+        if (wasSavingForm && !formOpen) listState.requestScrollToItem(0)
+        wasSavingForm = saving && formOpen
     }
 
     BackHandler(enabled = !formOpen) { back() }
@@ -88,19 +72,19 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
         if (saving && formOpen) Dialog(onDismissRequest = {}) { CircularProgressIndicator() }
         if (saveError && formOpen) {
             AlertDialog(
-                onDismissRequest = { saveError = false },
+                onDismissRequest = { onAction(RequestAction.ClearError) },
                 title = { Text("ذخیره درخواست انجام نشد") },
                 text = { Text("فضای ذخیره‌سازی دستگاه را بررسی کنید و دوباره تلاش کنید.") },
-                confirmButton = { TextButton(onClick = { saveError = false }) { Text("بازگشت به فرم") } }
+                confirmButton = { TextButton(onClick = { onAction(RequestAction.ClearError) }) { Text("بازگشت به فرم") } }
             )
         }
-        val showForm = formOpen && (selectedId == null || selected != null)
         PageTransition(
-            target = showForm to selected,
-            contentKey = { (editing, request) -> editing to request?.id }
-        ) { (editing, request) ->
-            if (editing) {
-                RequestWizard(initial = request, onExit = { formOpen = false }, onSave = { persist(it) })
+            target = draft to selected,
+            contentKey = { (form, request) -> (form != null) to (form?.id ?: request?.id) }
+        ) { (form, request) ->
+            if (form != null) {
+                RequestWizard(form, editing = state.session.selectedId != null,
+                    importing = state.importing, importFailed = state.importFailed, onAction = onAction)
                 return@PageTransition
             }
             PageScaffold(
@@ -112,7 +96,7 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                             contentAlignment = Alignment.BottomStart) {
                             ExtendedFloatingActionButton(
                                 modifier = Modifier.showPageCodeOnLongPress(Page.NewRequest.code),
-                                onClick = { formOpen = true },
+                                onClick = { onAction(RequestAction.New) },
                                 containerColor = FarnamaAccent,
                                 contentColor = OnFarnamaAccent,
                                 icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
@@ -141,21 +125,15 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                                 request = request,
                                 saving = saving,
                                 failed = saveError,
-                                clearError = { saveError = false },
-                                edit = { formOpen = true },
-                                delete = {
-                                    saveError = false
-                                    persist(request, delete = true)
-                                },
-                                confirm = { note ->
-                                    saveError = false
-                                    persist(request.copy(confirmation = RequestConfirmation(note, System.currentTimeMillis())))
-                                }
+                                clearError = { onAction(RequestAction.ClearError) },
+                                edit = { onAction(RequestAction.Edit) },
+                                delete = { onAction(RequestAction.Delete) },
+                                confirm = { onAction(RequestAction.Confirm(it)) }
                             )
                         } else {
                             if (loadError) {
                                 Text("برخی درخواست‌ها خوانده نشدند.", color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = model::retry) { Text("تلاش دوباره") }
+                                TextButton(onClick = { onAction(RequestAction.Retry) }) { Text("تلاش دوباره") }
                             }
                             if (requests.isEmpty()) {
                                 Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 88.dp),
@@ -174,7 +152,7 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                                     contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     items(requests, key = { it.id }) { request ->
-                                        RequestCard(request) { selectedId = request.id }
+                                        RequestCard(request) { onAction(RequestAction.Open(request.id)) }
                                     }
                                 }
                             }
@@ -440,7 +418,7 @@ private fun ColumnScope.RequestDetails(
             },
             confirmButton = {
                 Button(
-                    onClick = { confirm(note.trim()) },
+                    onClick = { confirm(note) },
                     enabled = !saving,
                     colors = ButtonDefaults.buttonColors(FarnamaAccent, OnFarnamaAccent)
                 ) { Text(if (saving) "در حال ثبت…" else "ثبت تأیید") }
