@@ -473,7 +473,7 @@ private fun CodeGuidePage(onBack: () -> Unit, onOpen: (String) -> Unit) {
                                         color = MaterialTheme.colorScheme.primary)
                                     items.forEach { (number, label) ->
                                         Row(
-                                            Modifier.fillMaxWidth().showPageCodeOnLongPress(number).clickable { onOpen(number) }
+                                            Modifier.fillMaxWidth().clickable { onOpen(number) }
                                                 .heightIn(min = 48.dp).padding(horizontal = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
