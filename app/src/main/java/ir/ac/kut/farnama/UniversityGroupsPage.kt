@@ -102,14 +102,14 @@ internal fun UniversityGroupsPage(onExit: () -> Unit, initialName: String? = nul
                 backPage = if (selected == null) Page.Home else Page.Groups)
         }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 600.dp).fillMaxSize()
-                    .padding(horizontal = 20.dp).padding(top = 12.dp)) {
-                    if (selected == null) {
+                PageTransition(selected, Modifier.widthIn(max = 600.dp)
+                    .padding(horizontal = 20.dp).padding(top = 12.dp)) { association ->
+                    if (association == null) {
                         savedPages.SaveableStateProvider("directory") {
                             GroupDirectory { selectedName = it }
                         }
                     } else {
-                        AssociationDetails(selected)
+                        AssociationDetails(association)
                     }
                 }
             }

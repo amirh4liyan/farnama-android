@@ -94,82 +94,88 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                 confirmButton = { TextButton(onClick = { saveError = false }) { Text("بازگشت به فرم") } }
             )
         }
-        if (formOpen && (selectedId == null || selected != null)) {
-            RequestWizard(initial = selected, onExit = { formOpen = false }, onSave = { persist(it) })
-            return@CompositionLocalProvider
-        }
-        PageScaffold(
-            floatingActionButtonPosition = FabPosition.Center,
-            floatingActionButton = {
-                if (!tasksOnly && !loading && selected == null) {
-                    Box(Modifier.widthIn(max = 600.dp)
-                        .fillMaxWidth().padding(horizontal = 20.dp),
-                        contentAlignment = Alignment.BottomStart) {
-                        ExtendedFloatingActionButton(
-                            modifier = Modifier.showPageCodeOnLongPress(Page.NewRequest.code),
-                            onClick = { formOpen = true },
-                            containerColor = FarnamaAccent,
-                            contentColor = OnFarnamaAccent,
-                            icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
-                            text = { Text("درخواست جدید") }
-                        )
-                    }
-                }
-            },
-            topBar = {
-                PageToolbar(if (selected == null) listTitle else "جزئیات درخواست", ::back,
-                    if (selected == null) "خانه" else listTitle,
-                    backPage = when {
-                        selected == null -> Page.Home
-                        tasksOnly -> Page.Tasks
-                        else -> Page.Requests
-                    })
+        val showForm = formOpen && (selectedId == null || selected != null)
+        PageTransition(
+            target = showForm to selected,
+            contentKey = { (editing, request) -> editing to request?.id }
+        ) { (editing, request) ->
+            if (editing) {
+                RequestWizard(initial = request, onExit = { formOpen = false }, onSave = { persist(it) })
+                return@PageTransition
             }
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 600.dp).fillMaxSize()
-                    .padding(horizontal = 20.dp).padding(top = 12.dp)) {
-                    if (loading) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    } else if (selected != null) {
-                        RequestDetails(
-                            request = selected,
-                            saving = saving,
-                            failed = saveError,
-                            clearError = { saveError = false },
-                            edit = { formOpen = true },
-                            delete = {
-                                saveError = false
-                                persist(selected, delete = true)
-                            },
-                            confirm = { note ->
-                                saveError = false
-                                persist(selected.copy(confirmation = RequestConfirmation(note, System.currentTimeMillis())))
-                            }
-                        )
-                    } else {
-                        if (loadError) {
-                            Text("برخی درخواست‌ها خوانده نشدند.", color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = model::retry) { Text("تلاش دوباره") }
+            PageScaffold(
+                floatingActionButtonPosition = FabPosition.Center,
+                floatingActionButton = {
+                    if (!tasksOnly && !loading && request == null) {
+                        Box(Modifier.widthIn(max = 600.dp)
+                            .fillMaxWidth().padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.BottomStart) {
+                            ExtendedFloatingActionButton(
+                                modifier = Modifier.showPageCodeOnLongPress(Page.NewRequest.code),
+                                onClick = { formOpen = true },
+                                containerColor = FarnamaAccent,
+                                contentColor = OnFarnamaAccent,
+                                icon = { Text("+", style = MaterialTheme.typography.headlineSmall) },
+                                text = { Text("درخواست جدید") }
+                            )
                         }
-                        if (requests.isEmpty()) {
-                            Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 88.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center) {
-                                if (!loadError) {
-                                    Text(if (tasksOnly) "کاری در انتظار شما نیست" else "هنوز درخواستی ندارید", style = MaterialTheme.typography.titleLarge)
-                                    Text(if (tasksOnly) "درخواست‌هایی که به تأیید شما نیاز دارند اینجا نمایش داده می‌شوند." else "برای برنامه‌تان یک درخواست جدید بسازید.",
-                                        Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                    }
+                },
+                topBar = {
+                    PageToolbar(if (request == null) listTitle else "جزئیات درخواست", ::back,
+                        if (request == null) "خانه" else listTitle,
+                        backPage = when {
+                            request == null -> Page.Home
+                            tasksOnly -> Page.Tasks
+                            else -> Page.Requests
+                        })
+                }
+            ) { padding ->
+                Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = 600.dp).fillMaxSize()
+                        .padding(horizontal = 20.dp).padding(top = 12.dp)) {
+                        if (loading) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        } else if (request != null) {
+                            RequestDetails(
+                                request = request,
+                                saving = saving,
+                                failed = saveError,
+                                clearError = { saveError = false },
+                                edit = { formOpen = true },
+                                delete = {
+                                    saveError = false
+                                    persist(request, delete = true)
+                                },
+                                confirm = { note ->
+                                    saveError = false
+                                    persist(request.copy(confirmation = RequestConfirmation(note, System.currentTimeMillis())))
                                 }
-                            }
+                            )
                         } else {
-                            Text(String.format(Locale.forLanguageTag("fa-IR"), "%d درخواست", requests.size),
-                                style = MaterialTheme.typography.labelLarge)
-                            LazyColumn(Modifier.weight(1f), state = listState,
-                                contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(requests, key = { it.id }) { request ->
-                                    RequestCard(request) { selectedId = request.id }
+                            if (loadError) {
+                                Text("برخی درخواست‌ها خوانده نشدند.", color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = model::retry) { Text("تلاش دوباره") }
+                            }
+                            if (requests.isEmpty()) {
+                                Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 88.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center) {
+                                    if (!loadError) {
+                                        Text(if (tasksOnly) "کاری در انتظار شما نیست" else "هنوز درخواستی ندارید", style = MaterialTheme.typography.titleLarge)
+                                        Text(if (tasksOnly) "درخواست‌هایی که به تأیید شما نیاز دارند اینجا نمایش داده می‌شوند." else "برای برنامه‌تان یک درخواست جدید بسازید.",
+                                            Modifier.padding(top = 8.dp), textAlign = TextAlign.Center)
+                                    }
+                                }
+                            } else {
+                                Text(String.format(Locale.forLanguageTag("fa-IR"), "%d درخواست", requests.size),
+                                    style = MaterialTheme.typography.labelLarge)
+                                LazyColumn(Modifier.weight(1f), state = listState,
+                                    contentPadding = PaddingValues(top = 12.dp, bottom = 88.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(requests, key = { it.id }) { request ->
+                                        RequestCard(request) { selectedId = request.id }
+                                    }
                                 }
                             }
                         }

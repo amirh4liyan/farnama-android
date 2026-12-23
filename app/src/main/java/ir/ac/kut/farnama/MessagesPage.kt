@@ -111,65 +111,76 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
             floatingActionButtonPosition = FabPosition.Start
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
-                    when {
-                        mailbox.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                        mailbox.failed -> Text("پیام‌ها خوانده نشدند. صفحه را دوباره باز کنید.")
-                        composing -> MessageEditor(selected, busy) { id, contact, subject, body ->
-                            perform {
-                                model.queue(id, contact, subject, body)
-                                composing = false
-                                selectedId = null
-                                outgoing = true
-                            }
-                        }
-                        selected != null -> MessageDetails(selected, busy, reply = { composing = true }) {
-                            perform {
-                                model.cancel(selected.id)
-                                selectedId = null
-                            }
-                        }
-                        else -> {
-                            PrimaryTabRow(selectedTabIndex = if (outgoing) 1 else 0) {
-                                Tab(selected = !outgoing, onClick = { outgoing = false },
-                                    modifier = Modifier.showPageCodeOnLongPress(Page.Inbox.code),
-                                    text = { Text("دریافتی") })
-                                Tab(selected = outgoing, onClick = { outgoing = true },
-                                    modifier = Modifier.showPageCodeOnLongPress(Page.Outbox.code),
-                                    text = { Text("خروجی") })
-                            }
-                            val messages = mailbox.items.filter { (it.state != MessageState.INBOX) == outgoing }
-                            if (messages.isEmpty()) {
-                                Column(Modifier.fillMaxSize().padding(bottom = 84.dp),
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(painterResource(R.drawable.ic_messages), null, Modifier.size(44.dp))
-                                    Text(if (outgoing) "صندوق خروجی خالی است" else "هنوز پیامی دریافت نکرده‌اید",
-                                        Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
-                                    Text(if (outgoing) "برای نوشتن پیام، «پیام جدید» را بزنید."
-                                        else "رسید تأیید درخواست‌ها اینجا نمایش داده می‌شود.",
-                                        textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                PageTransition(
+                    target = composing to selected,
+                    modifier = Modifier.widthIn(max = 600.dp).padding(horizontal = 20.dp).padding(top = 12.dp),
+                    contentKey = { (writing, message) -> writing to message?.id }
+                ) { (writing, message) ->
+                    Column(Modifier.fillMaxSize()) {
+                        when {
+                            mailbox.loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                            mailbox.failed -> Text("پیام‌ها خوانده نشدند. صفحه را دوباره باز کنید.")
+                            writing -> MessageEditor(message, busy) { id, contact, subject, body ->
+                                perform {
+                                    model.queue(id, contact, subject, body)
+                                    composing = false
+                                    selectedId = null
+                                    outgoing = true
                                 }
-                            } else {
-                                key(outgoing) {
-                                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp),
-                                        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)) {
-                                        items(messages, key = { it.id }) { message ->
-                                            OutlinedCard(onClick = { selectedId = message.id }, shape = mailShape) {
-                                                Column(Modifier.fillMaxWidth().padding(16.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                    MessageHeader(message)
-                                                    Text(message.subject, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                                        fontWeight = if (message.unread) FontWeight.Bold else FontWeight.Medium)
-                                                    Text(message.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                }
-                                            }
-                                        }
-                                    }
+                            }
+                            message != null -> MessageDetails(message, busy, reply = { composing = true }) {
+                                perform {
+                                    model.cancel(message.id)
+                                    selectedId = null
+                                }
+                            }
+                            else -> {
+                                PrimaryTabRow(selectedTabIndex = if (outgoing) 1 else 0) {
+                                    Tab(selected = !outgoing, onClick = { outgoing = false },
+                                        modifier = Modifier.showPageCodeOnLongPress(Page.Inbox.code),
+                                        text = { Text("دریافتی") })
+                                    Tab(selected = outgoing, onClick = { outgoing = true },
+                                        modifier = Modifier.showPageCodeOnLongPress(Page.Outbox.code),
+                                        text = { Text("خروجی") })
+                                }
+                                PageTransition(outgoing) { sent ->
+                                    MessageList(mailbox.items, sent) { selectedId = it }
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageList(items: List<Message>, outgoing: Boolean, open: (String) -> Unit) {
+    val messages = items.filter { (it.state != MessageState.INBOX) == outgoing }
+    if (messages.isEmpty()) {
+        Column(Modifier.fillMaxSize().padding(bottom = 84.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(R.drawable.ic_messages), null, Modifier.size(44.dp))
+            Text(if (outgoing) "صندوق خروجی خالی است" else "هنوز پیامی دریافت نکرده‌اید",
+                Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+            Text(if (outgoing) "برای نوشتن پیام، «پیام جدید» را بزنید."
+                else "رسید تأیید درخواست‌ها اینجا نمایش داده می‌شود.",
+                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+        }
+    } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)) {
+            items(messages, key = { it.id }) { message ->
+                OutlinedCard(onClick = { open(message.id) }, shape = mailShape) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MessageHeader(message)
+                        Text(message.subject, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (message.unread) FontWeight.Bold else FontWeight.Medium)
+                        Text(message.body, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

@@ -135,7 +135,6 @@ private val guideSections = listOf(
     "انتخابات" to mapOf(Page.Elections.code to Page.Elections.label)
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -145,10 +144,44 @@ fun HomeScreen(
     onAccentChange: (Accent) -> Unit,
     onThemeChange: (Boolean) -> Unit
 ) {
-    val focusManager = LocalFocusManager.current
     var code by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf(Page.Home.code) }
+    val exit = { destination = Page.Home.code }
 
+    PageTransition(destination, modifier) { route ->
+        when (val page = Page.entries.find { it.code == route }) {
+            Page.Guide -> CodeGuidePage(exit) { destination = it }
+            Page.Settings -> SettingsPage(exit, onAccentChange, onTextChange)
+            Page.Upcoming -> UpcomingEventsPage(onExit = exit)
+            Page.Announcements -> AnnouncementsPage(onExit = exit)
+            Page.Elections -> ElectionsPage(onExit = exit)
+            Page.Groups, null -> UniversityGroupsPage(exit, associationCodes[route])
+            Page.Inbox, Page.Outbox, Page.Compose -> MessagesPage(
+                onExit = exit, initialOutgoing = page == Page.Outbox, startComposing = page == Page.Compose
+            )
+            Page.Tasks, Page.Requests, Page.NewRequest -> RequestsPage(
+                onExit = exit, tasksOnly = page == Page.Tasks, startNew = page == Page.NewRequest
+            )
+            Page.About -> AboutPage(exit)
+            Page.Home -> HomeDashboard(
+                pendingCount, unreadCount, onThemeChange,
+                code = code, onCodeChange = { code = it }, navigate = { destination = it }
+            )
+        }
+    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeDashboard(
+    pendingCount: Int,
+    unreadCount: Int,
+    onThemeChange: (Boolean) -> Unit,
+    code: String,
+    onCodeChange: (String) -> Unit,
+    navigate: (String) -> Unit
+) {
+    val focusManager = LocalFocusManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -156,54 +189,32 @@ fun HomeScreen(
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
-    var destination by rememberSaveable { mutableStateOf(Page.Home.code) }
-    val page = Page.entries.find { it.code == destination }
-    val exit = { destination = Page.Home.code }
-
     fun submitCode() {
         when {
             code.isEmpty() -> showMessage("کد را وارد کنید")
             guideSections.none { code in it.second } -> showMessage("کد نامعتبر است. راهنمای کدها را ببینید.")
             else -> {
                 snackbarHostState.currentSnackbarData?.dismiss()
-                destination = code
-                code = ""
+                navigate(code)
+                onCodeChange("")
                 focusManager.clearFocus()
             }
         }
     }
 
-    when (page) {
-        Page.Guide -> return CodeGuidePage(exit) { destination = it }
-        Page.Settings -> return SettingsPage(exit, onAccentChange, onTextChange)
-        Page.Upcoming -> return UpcomingEventsPage(onExit = exit)
-        Page.Announcements -> return AnnouncementsPage(onExit = exit)
-        Page.Elections -> return ElectionsPage(onExit = exit)
-        Page.Groups, null -> return UniversityGroupsPage(exit, associationCodes[destination])
-        Page.Inbox, Page.Outbox, Page.Compose -> return MessagesPage(
-            onExit = exit, initialOutgoing = page == Page.Outbox, startComposing = page == Page.Compose
-        )
-        Page.Tasks, Page.Requests, Page.NewRequest -> return RequestsPage(
-            onExit = exit, tasksOnly = page == Page.Tasks, startNew = page == Page.NewRequest
-        )
-        Page.About -> return AboutPage(exit)
-        Page.Home -> Unit
-    }
-
     PageScaffold(
-        modifier = modifier.fillMaxSize(),
         topBar = {
             CenterAlignedTopAppBar(
                 colors = toolbarColors(),
                 title = { Text("فرنما") },
                 navigationIcon = {
-                    IconButton(onClick = { destination = Page.Guide.code },
+                    IconButton(onClick = { navigate(Page.Guide.code) },
                         modifier = Modifier.showPageCodeOnLongPress(Page.Guide.code)) {
                         Icon(painterResource(HomeAction.CodeGuide.icon), HomeAction.CodeGuide.label)
                     }
                 },
                 actions = {
-                    HomeMenu(onThemeChange) { destination = it.code }
+                    HomeMenu(onThemeChange) { navigate(it.code) }
                 }
             )
         },
@@ -217,7 +228,7 @@ fun HomeScreen(
                             onValueChange = { input ->
                                 val digits = input.trim()
                                 if (digits.length <= 3 && digits.all { it.isDigit() }) {
-                                    code = digits.map { it.digitToInt() }.joinToString("")
+                                    onCodeChange(digits.map { it.digitToInt() }.joinToString(""))
                                 }
                             },
                             placeholder = { Text("کد را وارد کنید") },
@@ -275,7 +286,7 @@ fun HomeScreen(
                         }
                         val target = Page.entries.single { it.action == action }
                         HomeSectionButton(action, count, target.code) {
-                            destination = target.code
+                            navigate(target.code)
                         }
                     }
                 }
