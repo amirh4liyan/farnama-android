@@ -3,7 +3,6 @@ package ir.ac.kut.farnama
 import android.content.ClipData
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -90,16 +89,14 @@ private val developers = listOf(
 )
 
 private const val EmailWeight = 0.65f
-private val TableRule = 1.dp
 private val OuterInset = 12.dp
-private val InnerInset = 8.dp
+private val ColumnGap = 8.dp
 private val CopyIconSize = 16.dp
 private val CopyIconGap = 6.dp
 
 @Composable
 private fun DeveloperTable(onCopy: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val border = BorderStroke(TableRule, colors.outlineVariant)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -107,32 +104,21 @@ private fun DeveloperTable(onCopy: (String) -> Unit) {
             Text("توسعه‌دهندگان", Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium, color = colors.primary)
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val emailWidth = (maxWidth - TableRule) * EmailWeight -
-                OuterInset - InnerInset - CopyIconSize - CopyIconGap
-            val stacked = emailWidth < with(LocalDensity.current) { 165.sp.toDp() }
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    developers.forEach { (name, email) ->
-                        Surface(shape = RoundedCornerShape(12.dp), border = border,
-                            color = colors.secondaryContainer) {
-                            Column {
-                                Text(name, Modifier.fillMaxWidth().background(colors.primaryContainer)
-                                    .padding(horizontal = OuterInset, vertical = 10.dp),
-                                    style = MaterialTheme.typography.titleSmall)
-                                DeveloperEmail(email, onCopy, Modifier.fillMaxWidth(),
-                                    PaddingValues(horizontal = OuterInset))
+        Surface(shape = RoundedCornerShape(16.dp), color = colors.secondaryContainer) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val emailWidth = (maxWidth - OuterInset * 2 - ColumnGap) * EmailWeight -
+                    CopyIconSize - CopyIconGap
+                val stacked = emailWidth < with(LocalDensity.current) { 165.sp.toDp() }
+                Column {
+                    if (!stacked) DeveloperRow("نام", "ایمیل")
+                    developers.forEachIndexed { index, (name, email) ->
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = OuterInset))
+                        if (stacked) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = OuterInset).padding(top = 10.dp)) {
+                                Text(name, style = MaterialTheme.typography.titleSmall)
+                                DeveloperEmail(email, onCopy, Modifier.fillMaxWidth())
                             }
-                        }
-                    }
-                }
-            } else {
-                Surface(shape = RoundedCornerShape(16.dp), border = border,
-                    color = colors.primaryContainer) {
-                    Column {
-                        DeveloperRow("نام", "ایمیل")
-                        developers.forEach { (name, email) ->
-                            HorizontalDivider(thickness = TableRule, color = colors.outlineVariant)
+                        } else {
                             DeveloperRow(name, email, onCopy)
                         }
                     }
@@ -146,37 +132,33 @@ private fun DeveloperTable(onCopy: (String) -> Unit) {
 private fun DeveloperRow(name: String, email: String, onCopy: ((String) -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val header = onCopy == null
-    Row(Modifier.fillMaxWidth().heightIn(min = if (header) 44.dp else 52.dp)
-        .height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Text(name, Modifier.weight(1f - EmailWeight)
-            .padding(start = if (header) InnerInset else OuterInset, end = InnerInset, top = 8.dp, bottom = 8.dp),
+    val style = if (header) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (header) colors.primaryContainer else colors.secondaryContainer)
+            .padding(horizontal = OuterInset)
+            .heightIn(min = if (header) 40.dp else 52.dp),
+        horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(name, Modifier.weight(1f - EmailWeight).padding(vertical = 6.dp),
             textAlign = if (header) TextAlign.Center else TextAlign.Start,
-            style = if (header) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            color = if (header) colors.onPrimaryContainer else colors.onSecondaryContainer)
-        VerticalDivider(thickness = TableRule, color = colors.outlineVariant)
-        val emailCell = Modifier.weight(EmailWeight)
+            style = style, color = if (header) colors.onPrimaryContainer else colors.onSecondaryContainer)
         if (onCopy == null) {
-            Text(email, emailCell.padding(horizontal = InnerInset),
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall,
-                color = colors.onPrimaryContainer)
+            Text(email, Modifier.weight(EmailWeight), textAlign = TextAlign.Center,
+                style = style, color = colors.onPrimaryContainer)
         } else {
-            DeveloperEmail(email, onCopy, emailCell.fillMaxHeight().background(colors.secondaryContainer),
-                PaddingValues(start = OuterInset, end = InnerInset))
+            DeveloperEmail(email, onCopy, Modifier.weight(EmailWeight))
         }
     }
 }
 
 @Composable
-private fun DeveloperEmail(
-    email: String,
-    onCopy: (String) -> Unit,
-    modifier: Modifier,
-    padding: PaddingValues
-) {
+private fun DeveloperEmail(email: String, onCopy: (String) -> Unit, modifier: Modifier) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(modifier.heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = "کپی ایمیل") { onCopy(email) }
-            .padding(padding).padding(vertical = 6.dp),
+            .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(CopyIconGap),
             verticalAlignment = Alignment.CenterVertically) {
             Text(email, Modifier.weight(1f, fill = false),
