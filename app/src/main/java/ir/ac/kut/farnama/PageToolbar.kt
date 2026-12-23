@@ -38,7 +38,7 @@ internal fun PageToolbar(
     onBack: () -> Unit,
     backLabel: String = "بازگشت",
     enabled: Boolean = true,
-    backPage: Page? = Page.Home
+    backPage: Page? = null
 ) {
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },

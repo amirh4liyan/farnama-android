@@ -125,7 +125,7 @@ internal fun RequestsPage(onExit: () -> Unit, tasksOnly: Boolean = false, startN
                     PageToolbar(if (request == null) listTitle else "جزئیات درخواست", ::back,
                         if (request == null) "خانه" else listTitle,
                         backPage = when {
-                            request == null -> Page.Home
+                            request == null -> null
                             tasksOnly -> Page.Tasks
                             else -> Page.Requests
                         })

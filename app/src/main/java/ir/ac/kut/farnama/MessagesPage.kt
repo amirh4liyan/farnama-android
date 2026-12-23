@@ -91,7 +91,7 @@ internal fun MessagesPage(onExit: () -> Unit, initialOutgoing: Boolean = false, 
                     enabled = !busy,
                     backPage = when {
                         composing && selectedId != null -> null
-                        !composing && selectedId == null -> Page.Home
+                        !composing && selectedId == null -> null
                         outgoing -> Page.Outbox
                         else -> Page.Inbox
                     })

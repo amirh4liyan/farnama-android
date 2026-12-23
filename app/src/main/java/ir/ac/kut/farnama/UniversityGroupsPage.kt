@@ -80,10 +80,10 @@ internal val associationCodes = associations.associate { it.code to it.name }
 internal val scientificAssociations = scientificGroups.map { it.name }
 
 private val groupSections = listOf(
-    "انجمن‌های علمی" to scientificAssociations,
+    "انجمن‌های علمی" to scientificGroups,
     "شورای صنفی و رفاهی" to emptyList(),
     "کانون‌ها فرهنگی" to emptyList(),
-    "سایر تشکل‌ها" to otherGroups.map { it.name }
+    "سایر تشکل‌ها" to otherGroups
 )
 
 @Composable
@@ -99,7 +99,7 @@ internal fun UniversityGroupsPage(onExit: () -> Unit, initialName: String? = nul
         PageScaffold(topBar = {
             PageToolbar(selected?.name ?: "تشکل‌های دانشگاه", ::back,
                 if (selected == null) "خانه" else "بازگشت",
-                backPage = if (selected == null) Page.Home else Page.Groups)
+                backPage = if (selected == null) null else Page.Groups)
         }) { padding ->
             Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(), contentAlignment = Alignment.TopCenter) {
                 PageTransition(selected, Modifier.widthIn(max = 600.dp)
@@ -143,22 +143,17 @@ private fun GroupDirectory(onOpen: (String) -> Unit) {
                         Modifier.padding(top = 14.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                groups.forEachIndexed { itemIndex, name ->
-                    val association = associations.first { it.name == name }
+                groups.forEachIndexed { itemIndex, association ->
                     if (itemIndex > 0) HorizontalDivider()
                     Row(Modifier.fillMaxWidth()
                         .showPageCodeOnLongPress(association.code)
-                        .clickable(role = Role.Button) { onOpen(name) }
+                        .clickable(role = Role.Button) { onOpen(association.name) }
                         .heightIn(min = 56.dp).padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(Modifier.size(44.dp), shape = CircleShape,
-                            color = FarnamaAccent, contentColor = OnFarnamaAccent) {
-                            AssociationLogo(association)
-                        }
-                        Text(name, Modifier.weight(1f))
+                        Text(association.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null,
-                            modifier = Modifier.size(20.dp))
+                            modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

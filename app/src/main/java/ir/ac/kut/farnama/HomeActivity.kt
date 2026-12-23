@@ -111,10 +111,9 @@ private val homeSections = listOf(
 )
 
 internal enum class Page(val code: String, val label: String, val action: HomeAction? = null) {
-    Home("100", "خانه"),
+    Guide("100", HomeAction.CodeGuide.label, HomeAction.CodeGuide),
     Upcoming("101", HomeAction.Upcoming.label, HomeAction.Upcoming),
     Announcements("102", HomeAction.Announcements.label, HomeAction.Announcements),
-    Guide("103", HomeAction.CodeGuide.label, HomeAction.CodeGuide),
     About("104", "درباره ما"),
     Settings("105", "تنظیمات"),
     Tasks("200", HomeAction.Tasks.label, HomeAction.Tasks),
@@ -145,17 +144,19 @@ fun HomeScreen(
     onThemeChange: (Boolean) -> Unit
 ) {
     var code by rememberSaveable { mutableStateOf("") }
-    var destination by rememberSaveable { mutableStateOf(Page.Home.code) }
-    val exit = { destination = Page.Home.code }
+    var destination by rememberSaveable { mutableStateOf<String?>(null) }
+    val exit = { destination = null }
 
     PageTransition(destination, modifier) { route ->
-        when (val page = Page.entries.find { it.code == route }) {
+        val association = associationCodes[route]
+        val page = if (association != null) Page.Groups else Page.entries.find { it.code == route }
+        when (page) {
             Page.Guide -> CodeGuidePage(exit) { destination = it }
             Page.Settings -> SettingsPage(exit, onAccentChange, onTextChange)
             Page.Upcoming -> UpcomingEventsPage(onExit = exit)
             Page.Announcements -> AnnouncementsPage(onExit = exit)
             Page.Elections -> ElectionsPage(onExit = exit)
-            Page.Groups, null -> UniversityGroupsPage(exit, associationCodes[route])
+            Page.Groups -> UniversityGroupsPage(exit, association)
             Page.Inbox, Page.Outbox, Page.Compose -> MessagesPage(
                 onExit = exit, initialOutgoing = page == Page.Outbox, startComposing = page == Page.Compose
             )
@@ -163,7 +164,7 @@ fun HomeScreen(
                 onExit = exit, tasksOnly = page == Page.Tasks, startNew = page == Page.NewRequest
             )
             Page.About -> AboutPage(exit)
-            Page.Home -> HomeDashboard(
+            null -> HomeDashboard(
                 pendingCount, unreadCount, onThemeChange,
                 code = code, onCodeChange = { code = it }, navigate = { destination = it }
             )
