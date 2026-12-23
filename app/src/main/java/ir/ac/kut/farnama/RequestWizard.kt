@@ -238,6 +238,7 @@ internal fun RequestWizard(initial: EventRequest?, onExit: () -> Unit, onSave: (
                         TextButton(
                             onClick = { navigate(index) },
                             modifier = Modifier.weight(1f).semantics { selected = step == index },
+                            shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(4.dp),
                             colors = ButtonDefaults.textButtonColors(
                                 containerColor = if (index == step) FarnamaAccent else Color.Transparent,
