@@ -18,7 +18,6 @@ enum class AppFont(val label: String, val family: FontFamily) {
         Font(R.font.vazirmatn_medium, FontWeight.Medium),
         Font(R.font.vazirmatn_bold, FontWeight.Bold)
     )),
-    Nazanin("بی نازنین", FontFamily(Font(R.font.b_nazanin))),
     DastNevis("دست‌نویس", FontFamily(Font(R.font.dast_nevis)))
 }
 
