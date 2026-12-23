@@ -1,6 +1,5 @@
 package ir.ac.kut.farnama
 
-import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
@@ -53,8 +52,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
@@ -333,86 +330,6 @@ private fun HomeMenu(onThemeChange: (Boolean) -> Unit, navigate: (Page) -> Unit)
                         navigate(Page.About)
                     }
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AboutPage(onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    fun copyEmail(email: String) {
-        scope.launch {
-            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("ایمیل", email)))
-            snackbar.showBriefMessage("کپی شد")
-        }
-    }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        PageScaffold(snackbarHostState = snackbar, topBar = { PageToolbar(Page.About.label, onBack) }) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize().roundedPageContent(),
-                contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier.widthIn(max = 600.dp).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()).padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Text("فرنما", style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("فرنما برای ارتباط دانشجویان، انجمن‌های علمی و معاونت فرهنگی دانشگاه طراحی شده است.")
-                    Text("در فرنما می‌توانید رویدادها و اطلاعیه‌ها را ببینید، با تشکل‌های دانشگاه آشنا شوید و درخواست برگزاری رویداد را ثبت و پیگیری کنید.")
-                    HorizontalDivider()
-                    Text("فرنما در ترم مهر سال ۱۴۰۵ به عنوان پروژه درس مهندسی نرم‌افزار و با راهنمایی‌های دکتر سودابه محمدی توسعه یافته است.")
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("توسعه‌دهندگان", style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary)
-                            DeveloperRow("نام", "ایمیل", header = true)
-                            HorizontalDivider()
-                            DeveloperRow("زهرا میرزایی")
-                            HorizontalDivider()
-                            DeveloperRow("امیرمهدی عزیزی")
-                            HorizontalDivider()
-                            DeveloperRow("امیرحسین عالیان", "alianmail81@gmail.com", onCopy = ::copyEmail)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeveloperRow(
-    name: String,
-    email: String? = null,
-    header: Boolean = false,
-    onCopy: ((String) -> Unit)? = null
-) {
-    val style = if (header) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(name, Modifier.weight(2f), style = style, textAlign = TextAlign.Center)
-        Box(Modifier.weight(3f), contentAlignment = Alignment.Center) {
-            if (onCopy == null || email == null) {
-                Text(email ?: "—", style = style)
-            } else {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Box(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clickable(role = Role.Button, onClickLabel = "کپی ایمیل") { onCopy(email) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(email, style = style, textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
             }
         }
     }
